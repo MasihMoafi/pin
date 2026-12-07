@@ -1,7 +1,11 @@
 name: Verify Pin strict Snap
 on:
-  push:
-    branches: [work/pin-snap-confinement-20261124]
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: Successful Pin native package candidate run on this branch
+        required: true
+        type: string
 permissions:
   actions: read
   contents: read
@@ -11,37 +15,48 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Download the verified native package candidate
-        uses: actions/download-artifact@v4
         with:
-          github-token: ${{ github.token }}
-          run-id: 45390511257
-          name: pin-native-package-candidate-3c77678dc0fd19cd5279dcd6f2bdef267825ca8a
-          path: candidate
-      - name: Package the same native application with its X11 libraries
+          fetch-depth: 0
+      - name: Download and verify the package candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_RUN: ${{ inputs.candidate_run }}
         run: |
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN" > "$RUNNER_TEMP/candidate-run.json"
+          jq -e --arg branch "$GITHUB_REF_NAME" '
+            .conclusion == "success" and .path == ".github/workflows/pin-native-candidate.yml" and .head_branch == $branch
+          ' "$RUNNER_TEMP/candidate-run.json"
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN/artifacts" --jq '[.artifacts[] | select(.name | startswith("pin-native-package-candidate-")) | .name][0] // empty')
+          [[ -n "$artifact" ]]
+          gh run download "$CANDIDATE_RUN" --name "$artifact" --dir candidate
           (cd candidate && sha256sum -c SHA256SUMS)
-          dpkg-deb -x candidate/pinned_0.3.1_amd64.deb "$RUNNER_TEMP/pin"
-          binary="$RUNNER_TEMP/pin/usr/bin/pinned"
-          printf '%s  %s\n' "$(jq -r .binary_sha256 candidate/BUILDINFO.json)" "$binary" | sha256sum -c
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends snapd squashfs-tools desktop-file-utils xvfb xauth xdotool
-          curl --max-time 90 -fsSLo "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-          printf '%s  %s\n' ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 "$RUNNER_TEMP/appimagetool" | sha256sum -c
-          chmod 755 "$RUNNER_TEMP/appimagetool"
-          bash packaging/native-candidate.sh "$binary" fixed "$RUNNER_TEMP/appimagetool" 0.3.1
-          jq --arg packaging_commit "$GITHUB_SHA" '.packaging_commit = $packaging_commit' candidate/BUILDINFO.json > fixed/BUILDINFO.json
-      - name: Verify the strict package and install it
+          version=$(jq -r .version candidate/BUILDINFO.json)
+          source_sha=$(jq -r .source_commit candidate/BUILDINFO.json)
+          git merge-base --is-ancestor "$source_sha" HEAD
+          git diff --exit-code "$source_sha" HEAD -- native/
+          echo "PIN_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify the exact strict Snap binary and install it
         run: |
-          cd fixed
-          sha256sum -c SHA256SUMS
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends snapd squashfs-tools xvfb xauth xdotool
+          snap_file="candidate/pinned_${PIN_VERSION}_amd64.snap"
+          deb_file="candidate/pinned_${PIN_VERSION}_amd64.deb"
+          test -f "$snap_file"
+          test -f "$deb_file"
+          dpkg-deb -x "$deb_file" "$RUNNER_TEMP/pin-deb"
+          printf '%s  %s\n' "$(jq -r .binary_sha256 candidate/BUILDINFO.json)" "$RUNNER_TEMP/pin-deb/usr/bin/pinned" | sha256sum -c
+          unsquashfs -cat "$snap_file" usr/bin/pinned > "$RUNNER_TEMP/pin-snap-binary"
+          cmp "$RUNNER_TEMP/pin-deb/usr/bin/pinned" "$RUNNER_TEMP/pin-snap-binary"
           sudo systemctl start snapd.socket
           test "$(snap debug confinement)" = strict
           sudo snap wait system seed.loaded
           sudo snap install core24
-          sudo snap install --dangerous pinned_0.3.1_amd64.snap
-          snap list pinned
-          snap connections pinned
+          sudo snap install --dangerous "$snap_file"
+          mkdir -p proof
+          cp candidate/BUILDINFO.json candidate/SHA256SUMS proof/
+          snap list pinned | tee proof/snap-list.txt
+          snap connections pinned | tee proof/snap-connections.txt
       - name: Launch under enforced confinement with a real Markdown file
         run: |
           mkdir -p "$HOME/Documents"
@@ -53,7 +68,7 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true' EXIT
           window=$(timeout 20 xdotool search --sync --onlyvisible --name '^Pin' | head -1)
-          grep -Fx 'snap.pinned.pinned (enforce)' "/proc/$pid/attr/current"
+          grep -Fx 'snap.pinned.pinned (enforce)' "/proc/$pid/attr/current" | tee proof/enforcement.txt
           xdotool windowfocus --sync "$window" mousemove --window "$window" 115 73 click 1 key End
           xdotool type --clearmodifiers ' updated'
           for i in {1..40}; do
@@ -65,8 +80,9 @@ jobs:
           cat "$PRIORITIES_FILE"
           exit 1
           CHECK
+          cp "$PRIORITIES_FILE" proof/Pin-snap-smoke.md
       - uses: actions/upload-artifact@v4
         with:
-          name: pin-strict-snap-candidate
-          path: fixed/
+          name: pin-strict-snap-proof-${{ github.sha }}
+          path: proof/
           if-no-files-found: error
