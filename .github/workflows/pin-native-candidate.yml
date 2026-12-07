@@ -18,7 +18,7 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +29,17 @@ jobs:
           NATIVE_RUN: ${{ inputs.native_run }}
         run: |
           if [[ -z "$NATIVE_RUN" ]]; then
-            NATIVE_RUN=$(gh run list --workflow iced.yml --branch "$GITHUB_REF_NAME" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            for attempt in $(seq 1 60); do
+              gh run list --workflow iced.yml --branch "$GITHUB_REF_NAME" --limit 10 --json databaseId,headSha,status,conclusion > "$RUNNER_TEMP/iced-runs.json"
+              NATIVE_RUN=$(jq -r --arg sha "$GITHUB_SHA" '.[] | select(.headSha == $sha and .status == "completed" and .conclusion == "success") | .databaseId' "$RUNNER_TEMP/iced-runs.json" | head -1)
+              [[ "$NATIVE_RUN" =~ ^[0-9]+$ ]] && break
+              failed=$(jq -r --arg sha "$GITHUB_SHA" '.[] | select(.headSha == $sha and .status == "completed" and .conclusion != "success") | .databaseId' "$RUNNER_TEMP/iced-runs.json" | head -1)
+              if [[ "$failed" =~ ^[0-9]+$ ]]; then
+                echo "Native Iced verification failed in run $failed" >&2
+                exit 1
+              fi
+              sleep 30
+            done
           fi
           [[ "$NATIVE_RUN" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$NATIVE_RUN" > "$RUNNER_TEMP/native-run.json"
@@ -52,7 +62,7 @@ jobs:
       - name: Install tools and assemble packages
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends snapd squashfs-tools desktop-file-utils xvfb xauth xdotool libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2
+          sudo apt-get install -y --no-install-recommends snapd squashfs-tools desktop-file-utils xvfb xauth xdotool xz-utils libxkbcommon-x11-0 libxcursor1 libxi6 libxrandr2
           tool="$RUNNER_TEMP/appimagetool"
           curl --max-time 90 -fsSLo "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
           printf '%s  %s\n' ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 "$tool" | sha256sum -c
@@ -85,3 +95,47 @@ jobs:
           path: candidate/
           if-no-files-found: error
           retention-days: 7
+
+  smoke:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pin-native-package-candidate-${{ github.sha }}
+          path: candidate
+      - name: Launch the installed Debian package and the AppImage offscreen
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth xdotool
+          version=$(jq -r .version candidate/BUILDINFO.json)
+          export version
+          appimage="$PWD/candidate/Pin-$version.AppImage"
+          chmod +x "$appimage"
+          (cd "$RUNNER_TEMP" && APPIMAGE_EXTRACT_AND_RUN=1 "$appimage" --appimage-extract >/dev/null)
+          test -e "$RUNNER_TEMP/squashfs-root/usr/lib/x86_64-linux-gnu/libxkbcommon-x11.so.0"
+          sudo apt-get install -y "./candidate/pinned_${version}_amd64.deb"
+          xvfb-run -a bash -euo pipefail <<'CHECK'
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          for command in /usr/bin/pinned "$PWD/candidate/Pin-$version.AppImage"; do
+            sandbox=$(mktemp -d)
+            export HOME="$sandbox" XDG_CONFIG_HOME="$sandbox/config" XDG_DATA_HOME="$sandbox/data"
+            export PRIORITIES_FILE="$sandbox/Priorities.md"
+            printf '%s\n' '- [ ] Release candidate smoke' > "$PRIORITIES_FILE"
+            "$command" &
+            pid=$!
+            if ! timeout 15 xdotool search --sync --onlyvisible --name '^Pin' >/dev/null; then
+              kill "$pid" || true
+              exit 1
+            fi
+            kill "$pid" || true
+            wait "$pid" || true
+            grep -Fx -- '- [ ] Release candidate smoke' "$PRIORITIES_FILE"
+          done
+          CHECK
