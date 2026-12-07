@@ -226,8 +226,10 @@ for label in ['mouse', 'keyboard', 'nested', 'drag', 'delete']:
             saved(expected)
             # The newly focused subtask can itself own a child.
             x('key', 'ctrl+shift+n')
+            blank_nested = expected.replace('  - [ ] ==🟢Unfolded child==', '  - [ ] ==🟢Unfolded child==\n    - [ ] ==🟢==')
+            saved(blank_nested)
             x('type', '--clearmodifiers', 'Grandchild')
-            nested = expected.replace('  - [ ] ==🟢Unfolded child==', '  - [ ] ==🟢Unfolded child==\n    - [ ] ==🟢Grandchild==')
+            nested = blank_nested.replace('    - [ ] ==🟢==', '    - [ ] ==🟢Grandchild==')
             saved(nested)
             x('windowsize', wid, 280*scale, 560*scale)
             time.sleep(.3)
