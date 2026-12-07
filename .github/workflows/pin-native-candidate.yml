@@ -31,7 +31,13 @@ jobs:
           if [[ -z "$NATIVE_RUN" ]]; then
             for attempt in $(seq 1 60); do
               gh run list --workflow iced.yml --branch "$GITHUB_REF_NAME" --limit 10 --json databaseId,headSha,status,conclusion > "$RUNNER_TEMP/iced-runs.json"
-              NATIVE_RUN=$(jq -r --arg sha "$GITHUB_SHA" '.[] | select(.headSha == $sha and .status == "completed" and .conclusion == "success") | .databaseId' "$RUNNER_TEMP/iced-runs.json" | head -1)
+              while IFS=$'\t' read -r sha run; do
+                [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || continue
+                git merge-base --is-ancestor "$sha" HEAD 2>/dev/null || continue
+                git diff --quiet "$sha" HEAD -- native/ || continue
+                NATIVE_RUN="$run"
+                break
+              done < <(jq -r '.[] | select(.status == "completed" and .conclusion == "success") | [.headSha, .databaseId] | @tsv' "$RUNNER_TEMP/iced-runs.json")
               [[ "$NATIVE_RUN" =~ ^[0-9]+$ ]] && break
               failed=$(jq -r --arg sha "$GITHUB_SHA" '.[] | select(.headSha == $sha and .status == "completed" and .conclusion != "success") | .databaseId' "$RUNNER_TEMP/iced-runs.json" | head -1)
               if [[ "$failed" =~ ^[0-9]+$ ]]; then
