@@ -1,7 +1,7 @@
 name: Pin native package candidate
 on:
   push:
-    branches: ['work/pin-speed-*']
+    branches: ['work/pin-speed-*', 'work/pin-mainstream-*']
     paths:
       - '.github/workflows/pin-native-candidate.yml'
       - 'packaging/native-candidate.sh'
