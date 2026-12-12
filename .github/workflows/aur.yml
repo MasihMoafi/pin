@@ -24,8 +24,8 @@ jobs:
           su builder -c 'cd ~/pkg && makepkg --printsrcinfo > .SRCINFO && makepkg --noconfirm --skippgpcheck'
           namcap /home/builder/pkg/PKGBUILD /home/builder/pkg/*.pkg.tar.zst || true
           pacman -U --noconfirm /home/builder/pkg/*.pkg.tar.zst
-          test -x /usr/bin/pinned && test -f /usr/share/applications/pinned.desktop
-          cp /home/builder/pkg/.SRCINFO packaging/aur/.SRCINFO
+          test -x /usr/bin/pinned && test -f /usr/share/applications/pin.desktop
+          diff -u packaging/aur/.SRCINFO /home/builder/pkg/.SRCINFO
       - uses: actions/upload-artifact@v4
         with:
           name: srcinfo
