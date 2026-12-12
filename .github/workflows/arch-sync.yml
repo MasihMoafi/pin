@@ -1,0 +1,137 @@
+name: Sync Arch recipe
+on:
+  workflow_call:
+  workflow_dispatch:
+  release:
+    types: [published]
+  workflow_run:
+    workflows: ['Release', 'Pin native release 0.3.1']
+    types: [completed]
+  push:
+    branches: ['work/public-release-sync-*']
+    paths: ['.github/workflows/arch-sync.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    permissions:
+      contents: read
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    timeout-minutes: 30
+    outputs:
+      recipe: ${{ steps.sync.outputs.recipe }}
+      sources: ${{ steps.sync.outputs.sources }}
+      base: ${{ steps.sync.outputs.base }}
+      tag: ${{ steps.sync.outputs.tag }}
+    steps:
+      - run: pacman -Syu --needed --noconfirm base-devel git python sudo
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Pin the latest stable downloads
+        id: sync
+        shell: bash
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, re, urllib.request
+          from pathlib import Path
+          repo = os.environ['GITHUB_REPOSITORY']
+          with urllib.request.urlopen(f'https://api.github.com/repos/{repo}/releases/latest') as response:
+              release = json.load(response)
+          tag = release['tag_name']
+          if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
+              raise SystemExit('Expected a stable version tag')
+          version = tag[1:]
+          folder, names = {
+              'MasihMoafi/pin': ('aur', [f'pinned_{version}_amd64.deb']),
+              'MasihMoafi/clocki': ('aur', [f'clocki_{version}_amd64.deb']),
+              'MasihMoafi/rustidian': ('aur-bin', ['rustidian-linux-x86_64.tar.gz']),
+              'MasihMoafi/Elpis': ('aur/elpis-bin', [f'elpis_{version}_amd64.deb', f'elpis-desktop_{version}_amd64.deb']),
+          }[repo]
+          assets = {asset['name']: asset['digest'] for asset in release['assets']}
+          sums = [assets[name].removeprefix('sha256:') for name in names]
+          if repo == 'MasihMoafi/Elpis':
+              with urllib.request.urlopen(f'https://raw.githubusercontent.com/{repo}/{tag}/LICENSE') as response:
+                  sums.append(hashlib.sha256(response.read()).hexdigest())
+          if not all(re.fullmatch('[a-f0-9]{64}', value) for value in sums):
+              raise SystemExit('Missing release checksum')
+          path = Path('packaging', folder, 'PKGBUILD')
+          text = path.read_text()
+          current = re.search(r'^pkgver=(.+)$', text, re.M)[1]
+          if tuple(map(int, current.split('.'))) > tuple(map(int, version.split('.'))):
+              raise SystemExit('Refusing to downgrade the Arch recipe')
+          text = text.replace('pkgver=' + current, 'pkgver=' + version)
+          if current != version:
+              text = re.sub(r'^pkgrel=\d+$', 'pkgrel=1', text, flags=re.M)
+          text, count = re.subn(r'^sha256sums=\([^)]*\)', "sha256sums=(" + "\n            ".join(map(repr, sums)) + ")", text, flags=re.M)
+          if count != 1:
+              raise SystemExit('Unknown checksum layout')
+          path.write_text(text)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              print(f'recipe={path}', f'tag={tag}', sep='\n', file=out)
+              if path.with_name('.SRCINFO').exists():
+                  print(f'sources={path.with_name(".SRCINFO")}', file=out)
+          PY
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "base=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Install the package on a clean Arch system
+        env:
+          RECIPE: ${{ steps.sync.outputs.recipe }}
+          SOURCES: ${{ steps.sync.outputs.sources }}
+        run: |
+          useradd -m builder
+          echo 'builder ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/builder
+          cp -r "$(dirname "$RECIPE")" /home/builder/pkg
+          chown -R builder:builder /home/builder/pkg
+          su builder -c 'cd ~/pkg && makepkg --printsrcinfo > .SRCINFO && makepkg -s --noconfirm'
+          pacman -U --noconfirm /home/builder/pkg/*.pkg.tar.zst
+          case "$GITHUB_REPOSITORY" in
+            */pin) test -x /usr/bin/pinned && test -f /usr/share/applications/pin.desktop ;;
+            */clocki) test -x /usr/bin/clocki && test -f /usr/share/applications/clocki.desktop ;;
+            */rustidian) rustidian --version ;;
+            */Elpis) elpis --version && test -x /usr/bin/elpis-app ;;
+          esac
+          if [ -n "$SOURCES" ]; then cp /home/builder/pkg/.SRCINFO "$SOURCES"; fi
+          mkdir /tmp/checked
+          cp "$RECIPE" /tmp/checked/PKGBUILD
+          if [ -n "$SOURCES" ]; then cp "$SOURCES" /tmp/checked/srcinfo; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-arch
+          path: /tmp/checked/
+          retention-days: 1
+  update:
+    needs: package
+    if: github.event_name == 'release' || (github.ref == 'refs/heads/main' && github.event_name != 'push')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: checked-arch
+          path: checked
+      - name: Commit only the verified recipe if main and the release still match
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ needs.package.outputs.base }}
+          TAG: ${{ needs.package.outputs.tag }}
+          RECIPE: ${{ needs.package.outputs.recipe }}
+          SOURCES: ${{ needs.package.outputs.sources }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$BASE"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+          cp checked/PKGBUILD "$RECIPE"
+          git add -- "$RECIPE"
+          if [ -n "$SOURCES" ]; then cp checked/srcinfo "$SOURCES"; git add -- "$SOURCES"; fi
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Sync verified Arch package with $TAG"
+          git push origin HEAD:main
