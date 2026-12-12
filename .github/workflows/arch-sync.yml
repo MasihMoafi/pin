@@ -33,13 +33,17 @@ jobs:
           persist-credentials: false
       - name: Pin the latest stable downloads
         id: sync
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           python - <<'PY'
           import hashlib, json, os, re, urllib.request
           from pathlib import Path
           repo = os.environ['GITHUB_REPOSITORY']
-          with urllib.request.urlopen(f'https://api.github.com/repos/{repo}/releases/latest') as response:
+          request = urllib.request.Request(f'https://api.github.com/repos/{repo}/releases/latest',
+                                           headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN']})
+          with urllib.request.urlopen(request) as response:
               release = json.load(response)
           tag = release['tag_name']
           if not re.fullmatch(r'v\d+\.\d+\.\d+', tag):
