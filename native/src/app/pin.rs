@@ -1166,7 +1166,7 @@ impl State {
                 _ => Message::Fold(id),
             })
         } else {
-            space().into()
+            space().width(0).into()
         };
         let editor = text_editor(&self.editors[&id])
             .id(Target::Item(id).id())
@@ -1291,7 +1291,8 @@ impl State {
                     ..Default::default()
                 }),
             container(content).width(Fill),
-            row![daily, container(chevron).width(if child { 16 } else { 0 })]
+            row![daily, chevron]
+                .spacing(if child && t.daily { 5 } else { 0 })
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center),
             container(delete)
