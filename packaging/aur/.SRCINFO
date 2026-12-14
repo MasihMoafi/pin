@@ -1,6 +1,6 @@
 pkgbase = pinned-bin
 	pkgdesc = Pin: an always-on-top priority note; ranked, colored tasks with subtasks and dates, saved as Markdown
-	pkgver = 0.3.1
+	pkgver = 0.3.2
 	pkgrel = 1
 	url = https://github.com/MasihMoafi/pin
 	arch = x86_64
@@ -16,7 +16,7 @@ pkgbase = pinned-bin
 	conflicts = pinned
 	options = !strip
 	options = !debug
-	source = pinned_0.3.1_amd64.deb::https://github.com/MasihMoafi/pin/releases/download/v0.3.1/pinned_0.3.1_amd64.deb
-	sha256sums = d2019798dc935a9372efc4cab2cfc4e2b9adc09001cc663570254fc45b73cf60
+	source = pinned_0.3.2_amd64.deb::https://github.com/MasihMoafi/pin/releases/download/v0.3.2/pinned_0.3.2_amd64.deb
+	sha256sums = 49749530491cc3d420906a7f2ba8b8bcc3421b4ebb0f35997f72857e35afe0e0
 
 pkgname = pinned-bin

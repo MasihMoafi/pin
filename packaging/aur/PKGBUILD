@@ -1,7 +1,7 @@
 # Maintainer: Masih Moafi <hi@masihmoafi.com>
 pkgname=pinned-bin
 _appname=pinned
-pkgver=0.3.1
+pkgver=0.3.2
 pkgrel=1
 pkgdesc='Pin: an always-on-top priority note; ranked, colored tasks with subtasks and dates, saved as Markdown'
 arch=('x86_64')
@@ -12,7 +12,7 @@ provides=('pinned')
 conflicts=('pinned')
 options=('!strip' '!debug')
 source=("${_appname}_${pkgver}_amd64.deb::https://github.com/MasihMoafi/pin/releases/download/v${pkgver}/${_appname}_${pkgver}_amd64.deb")
-sha256sums=('d2019798dc935a9372efc4cab2cfc4e2b9adc09001cc663570254fc45b73cf60')
+sha256sums=('49749530491cc3d420906a7f2ba8b8bcc3421b4ebb0f35997f72857e35afe0e0')
 
 package() {
   bsdtar -xf data.tar.* -C "$pkgdir"
