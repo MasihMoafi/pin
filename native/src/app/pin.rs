@@ -1066,7 +1066,7 @@ impl State {
         let items = keyed_column(
             visible
                 .into_iter()
-                .map(|(i, t)| (t.id, self.task_view(i, t))),
+                .map(|(i, t)| (t.id, self.task_view(i, t, size.width))),
         )
         .spacing(8);
         let mut body = column![items].spacing(4).padding([12, 11]);
@@ -1147,7 +1147,7 @@ impl State {
         ]
         .into()
     }
-    fn task_view<'a>(&'a self, i: usize, t: &'a Item) -> Element<'a, Message> {
+    fn task_view<'a>(&'a self, i: usize, t: &'a Item, width: f32) -> Element<'a, Message> {
         let id = t.id;
         let child = self.board.end(i) > i + 1;
         let chevron: Element<'_, Message> = if child {
@@ -1273,8 +1273,11 @@ impl State {
                     text_color: None,
                 }
             });
+        let indent = (t.depth.min(6) * 16) as f32;
+        let compact_parent = child && width - indent < 340.;
         let daily: Element<'_, Message> = if t.daily {
-            container(text("↻ Daily").size(11).color(super::MUTED))
+            let label = if compact_parent { "↻" } else { "↻ Daily" };
+            container(text(label).size(11).color(super::MUTED))
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center)
                 .into()
@@ -1309,7 +1312,7 @@ impl State {
         .padding(iced::Padding {
             top: 4.,
             bottom: 6.,
-            left: (t.depth.min(6) * 16) as f32,
+            left: indent,
             right: 4.,
         })
         .align_y(iced::Top);
