@@ -1166,7 +1166,7 @@ impl State {
                 _ => Message::Fold(id),
             })
         } else {
-            space().width(26).into()
+            space().into()
         };
         let editor = text_editor(&self.editors[&id])
             .id(Target::Item(id).id())
@@ -1282,10 +1282,9 @@ impl State {
             space().width(0).into()
         };
         let row = row![
-            container(chevron)
+            row![container(chevron).width(16), grip]
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center),
-            container(grip).height(CONTROL_HEIGHT).align_y(iced::Center),
             container(check)
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center)
