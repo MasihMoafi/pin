@@ -1282,9 +1282,7 @@ impl State {
             space().width(0).into()
         };
         let row = row![
-            row![container(chevron).width(16), grip]
-                .height(CONTROL_HEIGHT)
-                .align_y(iced::Center),
+            container(grip).height(CONTROL_HEIGHT).align_y(iced::Center),
             container(check)
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center)
@@ -1293,7 +1291,9 @@ impl State {
                     ..Default::default()
                 }),
             container(content).width(Fill),
-            daily,
+            row![daily, container(chevron).width(if child { 16 } else { 0 })]
+                .height(CONTROL_HEIGHT)
+                .align_y(iced::Center),
             container(delete)
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center),
