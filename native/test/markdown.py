@@ -98,9 +98,13 @@ def font_check(image):
         start, end = groups[index]
         points = [(x - start, y) for x in range(start, end) for y in range(line.height) if line.getpixel((x, y)) < 160]
         top, bottom = min(y for _, y in points), max(y for _, y in points)
-        top_x = [x for x, y in points if y <= top + 1]
-        bottom_x = [x for x, y in points if y >= bottom - 1]
-        return len(points), sum(top_x) / len(top_x) - sum(bottom_x) / len(bottom_x)
+        rows = {}
+        for x, y in points:
+            rows.setdefault(y, []).append(x)
+        top_rows = [y for y in sorted(rows) if y <= top + 2]
+        bottom_rows = [y for y in sorted(rows) if y >= bottom - 2]
+        slant = sum(min(rows[y]) for y in top_rows) / len(top_rows) - sum(min(rows[y]) for y in bottom_rows) / len(bottom_rows)
+        return len(points), slant
     normal, bold, italic, both = [glyph(i) for i in (0, 3, 8, 14)]
     assert bold[0] > normal[0] + 5, ('Live bold must draw heavier glyphs', normal, bold)
     assert italic[1] > normal[1] + .5, ('Live italics must draw slanted glyphs', normal, italic)
