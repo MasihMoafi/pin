@@ -4,19 +4,21 @@ on:
     branches: [work/pin-grid-check]
 permissions:
   contents: read
-  actions: read
 jobs:
   rows:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
         with:
-          github-token: ${{ github.token }}
-          run-id: 49234741304
+          workspaces: native
+          key: iced-software
+      - run: cargo build --locked --manifest-path native/Cargo.toml --no-default-features --features iced-ui --bin pin-iced --release
+      - uses: actions/upload-artifact@v4
+        with:
           name: pin
-          path: native/target/release
-      - run: chmod +x native/target/release/pin-iced
+          path: native/target/release/pin-iced
       - run: |
           sudo apt-get install -y xvfb openbox xdotool xclip python3-pil libxkbcommon-x11-0 fonts-inter fonts-noto-core || (sudo apt-get update -qq && sudo apt-get install -y xvfb openbox xdotool xclip python3-pil libxkbcommon-x11-0 fonts-inter fonts-noto-core)
           export DISPLAY=:99
