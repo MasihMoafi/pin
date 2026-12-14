@@ -269,7 +269,7 @@ try:
         pixels = picture.load()
         badge_pixels = sum(
             pixels[x, boxes[0][1] + dy] != pixels[x, boxes[1][1] + dy]
-            for x in range((width - 180) * scale, (width - 125) * scale)
+            for x in range((width - 151) * scale, (width - 96) * scale)
             for dy in range(17 * scale)
         )
         assert badge_pixels > 8 * scale, (width, badge_pixels)
@@ -434,7 +434,7 @@ try:
     check('Both conflict choices protect local typing and idle reload uses the external list')
     drag_list = '- [ ] ==🟢Alpha==\n- [ ] ==🔵Beta==\n- [ ] ==🟣Gamma==\n'
     p, wid, file, _ = start('drag', drag_list)
-    x('mousemove', '--window', wid, 402 * scale, 75 * scale, 'mousedown', '1')
+    x('mousemove', '--window', wid, 54 * scale, 75 * scale, 'mousedown', '1')
     time.sleep(.15)
     x('mousemove', '--window', wid, 150 * scale, 210 * scale)
     time.sleep(.3)
@@ -443,13 +443,13 @@ try:
     saved('- [ ] ==🔵Beta==\n- [ ] ==🟣Gamma==\n- [ ] ==🟢Alpha==\n')
     physical(52)
     saved(drag_list)
-    x('mousemove', '--window', wid, 402 * scale, 75 * scale, 'mousedown', '1')
+    x('mousemove', '--window', wid, 54 * scale, 75 * scale, 'mousedown', '1')
     time.sleep(.15)
     x('mousemove', 1, 1)
     x('mouseup', '1')
     time.sleep(.4)
     saved(drag_list)
-    x('mousemove', '--window', wid, 80 * scale, 75 * scale, 'mousedown', '1')
+    x('mousemove', '--window', wid, 109 * scale, 75 * scale, 'mousedown', '1')
     time.sleep(.15)
     x('mousemove', '--window', wid, 150 * scale, 75 * scale, 'mouseup', '1')
     physical(53)  # Cut the dragged text selection, not a task branch.

@@ -1209,8 +1209,8 @@ impl State {
         let grip = mouse_area(
             container(
                 svg(svg::Handle::from_memory(icon_data("grip")))
-                    .width(14)
-                    .height(14)
+                    .width(16)
+                    .height(16)
                     .style(|theme, _| svg::Style {
                         color: Some(muted(theme)),
                     }),
@@ -1285,6 +1285,7 @@ impl State {
             container(chevron)
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center),
+            container(grip).height(CONTROL_HEIGHT).align_y(iced::Center),
             container(check)
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center)
@@ -1300,7 +1301,6 @@ impl State {
             container(subtask)
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center),
-            container(grip).height(CONTROL_HEIGHT).align_y(iced::Center),
             container(options)
                 .height(CONTROL_HEIGHT)
                 .align_y(iced::Center)

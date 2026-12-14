@@ -15,7 +15,7 @@ from PIL import ImageGrab, ImageChops
 if os.environ.get('GITHUB_ACTIONS') != 'true':
     raise SystemExit('Run Pin stress measurements on GitHub Actions to keep the workstation quiet.')
 
-binary, output = sys.argv[1:]
+binary, output = sys.argv[1:3]
 root = Path(output).resolve()
 root.mkdir(parents=True, exist_ok=True)
 env = dict(os.environ, WINIT_X11_SCALE_FACTOR='1', GSETTINGS_BACKEND='keyfile')
@@ -41,7 +41,7 @@ def movement(wid, pid, kind):
     if kind == 'window':
         start = (gx + 45, gy + 20)
     elif kind == 'task':
-        start = (gx + width - 58, gy + 74)
+        start = (gx + (54 if '--left-handle' in sys.argv[3:] else width - 58), gy + 74)
     else:
         start = (gx + 140, gy + 74)
     x('windowfocus', wid, 'mousemove', *start)
