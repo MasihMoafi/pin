@@ -8,14 +8,22 @@ desktop's light or dark appearance.
 
 ## Install
 
-- Snap: `sudo snap install pinned` (after the first store release)
-- AppImage and `.deb`: from the GitHub release page
+- [GitHub releases](https://github.com/MasihMoafi/pin/releases/latest) include an AppImage and a Debian package for 64-bit Linux on Intel and AMD. Make the AppImage executable before opening it.
+- [Snap Store](https://snapcraft.io/pinned) users can run `sudo snap install pinned`. The store and GitHub can have different versions.
+
+## See your priorities change in the file
+
+1. Use **Add task** to create three tasks. Drag the first task to the bottom using the handle on its left.
+2. Open `Pin.md` in your Documents folder. The same task should now be last.
+3. Close and reopen Pin. Check the first task to finish it. It moves to **History** and the file marks it `[x]`. Press **Ctrl+Z** to restore its place.
+
+See [the list file](#the-list-file) if you use a custom path.
 
 ## Use
 
 | Do | How |
 |---|---|
-| New task | **New task**, or Enter at the end of a task (Enter mid-text splits it) |
+| New task | **Add task**, or Enter at the end of a task (Enter mid-text splits it) |
 | Subtask | **+** on the row, Ctrl+T, or Tab (Shift+Tab lifts it back) |
 | Delete | trash icon on the row, Ctrl+Shift+Backspace, or Backspace on an empty task |
 | Date and time | Ctrl+D, or **⋯ → Add date** |
@@ -56,12 +64,7 @@ can still collide. Keep Git history or another backup for simultaneous edits acr
 
 ## Build
 
-```sh
-npm ci
-npm run build && npm start
-npm test                 # file round trip and safe saves
-npm run dist             # Snap, AppImage and .deb into release/
-```
+The current Linux app uses Rust and Iced. Follow the [native build instructions](native/README.md#build-and-verify). The npm scripts build the earlier Electron app.
 
 MIT licence. Icons: [Lucide](https://lucide.dev) (ISC); see `THIRD_PARTY_NOTICES.md`.
 
@@ -72,7 +75,7 @@ MIT licence. Icons: [Lucide](https://lucide.dev) (ISC); see `THIRD_PARTY_NOTICES
 - [Rustidian](https://github.com/MasihMoafi/rustidian): a native Markdown notebook for Linux that opens Obsidian-format vaults
 - [rag-mcp](https://github.com/MasihMoafi/rag-mcp): local hybrid search over your documents, as a CLI and MCP server
 - [Skills](https://github.com/MasihMoafi/skills): SKILL.md workflows for coding agents
-- [WhisperType](https://github.com/MasihMoafi/WhisperType): local voice input for developers
+- [WhisperType](https://github.com/MasihMoafi/WhisperType#recordings-and-privacy) for Linux dictation with online transcription
 - [Read Aloud](https://github.com/MasihMoafi/read-aloud): select text, press Super+R, hear it in a local voice
 - [Love Spot](https://github.com/MasihMoafi/love-spot): a shared drawing board where characters talk, draw and compete with you
 - [SVG Studio](https://svg.masihmoafi.com): high-quality image vectorization
